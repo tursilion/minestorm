@@ -15,6 +15,9 @@
 #include "string.h"
 #include "gfx.h"
 #include "vecsnd.h"
+#ifndef __GNUC__
+void *memset(void*,int,int);
+#endif
 
 typedef unsigned char u8;
 typedef signed char s8;
@@ -41,6 +44,17 @@ typedef int s16;
 #define P_LYRSZ  0x08
 #define P_LYRBY  0x06           // mine-layer collision box (Y:X)
 #define P_LYRBX  0x16
+
+// scratchpad helper
+void (*fastcopy)(unsigned char *src, unsigned int cnt) = (void (*)(unsigned char *, unsigned int))0x8320;
+void (*runblit)(u16 *drawoffcurbuf, u16 *drawoffprev, u8 *drawchcurbuf, unsigned int drawcntprev, unsigned int drawcntcurbuf) = (void (*)(u16*, u16*, u8*, unsigned int, unsigned int))0x8334;
+
+extern void asm_scratch_start();
+extern void asm_scratch_stop();
+extern void asm_erasestart();
+extern void asm_erasestop();
+extern void asm_drawstart();
+extern void asm_drawstop();
 
 //*********************
 // game state
@@ -198,12 +212,6 @@ static u16 rnd(void) {
     return (u8)s;
 }
 
-// scaling stub - the Vectrex zoom value scaled vector packets; sprite
-// patterns are chosen by base size instead, so for now this does nothing.
-static u16 vec_scale(u8 zoom) {
-    return zoom;
-}
-
 // form Y:X displacements from speed and direction (MLTY8).
 // Direction 0 = up (+Y), increasing = counterclockwise (rotate left):
 //   dy = spd*cos(dir)/16,  dx = -spd*sin(dir)/16
@@ -329,8 +337,8 @@ static u16 vy_to_sy(u8 vy) {
 }
 
 // sprite attribute list, rebuilt every frame
-static u8 sprtab[132];
-static u8 sprcnt;
+u8 sprtab[132];
+u8 sprcnt;
 
 static void spr(u16 yw, u16 xw, u8 patchar) {
     u8 *p;
@@ -345,10 +353,10 @@ static void spr(u16 yw, u16 xw, u8 patchar) {
 
 // double-buffered dirty tile list
 #define MAXDRAW 80
-static u16 drawoff[2][MAXDRAW];
-static u8 drawch[2][MAXDRAW];
-static u8 drawcnt[2];
-static u8 curbuf;
+u16 drawoff[2][MAXDRAW];
+u8 drawch[2][MAXDRAW];
+u8 drawcnt[2];
+u8 curbuf;
 
 static void tile_off(u16 off, u8 ch) {
     u8 n = drawcnt[curbuf];
@@ -370,6 +378,28 @@ static void tile(u8 sy, u8 sx, u8 ch) {
 static void tile_s(s16 sy, s16 sx, u8 ch) {
     if (sy < 0 || sy > 191 || sx < 0 || sx > 255) return;
     tile((u8)sy, (u8)sx, ch);
+}
+
+// persistent tiles (landed seeds, life markers): rebuilt every frame and
+// redrawn round-robin like the transient list (that repairs bullet damage),
+// but NEVER queued for erase - they are erased explicitly on the frame the
+// object leaves the screen (ranseed) or by the play-area wipe in swpint.
+#define MAXPDRAW 40
+u16 pdrawoff[MAXPDRAW];
+u8 pdrawch[MAXPDRAW];
+u8 pdrawcnt;
+
+static void tile_p_off(u16 off, u8 ch) {
+    if (pdrawcnt < MAXPDRAW) {
+        pdrawoff[pdrawcnt] = off;
+        pdrawch[pdrawcnt] = ch;
+        ++pdrawcnt;
+    }
+}
+
+static void tile_p(u8 sy, u8 sx, u8 ch) {
+    if (sy < 8) return;
+    tile_p_off(((u16)(sy>>3)<<5) + (sx>>3), ch);
 }
 
 static void hiscr(const u8 *s);
@@ -396,6 +426,7 @@ static void draw_scores(void) {
 }
 
 static void vsync(void) {
+    // TODO: this doesn't work on Coleco, but it should...?
     VDP_WAIT_VBLANK_CRU;
     VDP_CLEAR_VBLANK;
     ++frame;
@@ -445,6 +476,7 @@ static void input(void) {
 
 static void game_wait(void) {
     u8 i, prev, n;
+    static u8 lastprev = 99, lastcur = 99, lastpers = 99;
 
     if (sprcnt < 32) {
         sprtab[sprcnt<<2] = 0xD0;
@@ -453,15 +485,67 @@ static void game_wait(void) {
         n = 128;
     }
 
-    vsync();
-
-    vdpmemcpy(gSprite, sprtab, n);
     prev = curbuf ^ 1;
-    for (i = 0; i < drawcnt[prev]; ++i)
-        vdpchar(gImage + drawoff[prev][i], ' ');
-    for (i = 0; i < drawcnt[curbuf]; ++i)
-        vdpchar(gImage + drawoff[curbuf][i], drawch[curbuf][i]);
+
+    vsync();
+    
+#if 0   
+    vdpmemcpy(gSprite, sprtab, n);
+
+    // this gets expensive fast... to keep the framerate up, we'll limit how many we draw per frame
+    // MAXDRAW (currently 80) is the max total objects to draw. - that should only be 480 bytes to the
+    // VDP, plus the 128 above, we should just be able to do it.
+    
+    for (i = 0; i < drawcnt[prev]; ++i) {
+        VDP_SET_ADDRESS_WRITE(gImage + drawoff[prev][i]);
+        VDPWD(' ');
+    }
+    
+    for (i = 0; i < drawcnt[curbuf]; ++i) {
+        VDP_SET_ADDRESS_WRITE(gImage + drawoff[curbuf][i]);
+        VDPWD(drawch[curbuf][i]);
+    }
+
+    for (i = 0; i < pdrawcnt; ++i) {
+        VDP_SET_ADDRESS_WRITE(gImage + pdrawoff[i]);
+        VDPWD(pdrawch[i]);
+    }
+#else
+    // else we loaded a scratchpad helper, try that
+    // this helps a little, but still slows down, so we also split it up into 20s
+    VDP_SET_ADDRESS_WRITE(0x300);   // gSprite
+    fastcopy(sprtab, n);
+    if (drawcnt[prev] > 0) {
+        u16 cnt = 20;
+        lastprev += 20;
+        if (lastprev >= drawcnt[prev]) lastprev = 0;
+        if (lastprev+cnt > drawcnt[prev]) cnt=drawcnt[prev]-lastprev;
+        memcpy((void*)0x8334, asm_erasestart, asm_erasestop-asm_erasestart);
+        // this one doesn't care about current
+        runblit(0, &drawoff[prev][lastprev], 0, cnt, 0);
+    }
+    if (drawcnt[curbuf] > 0) {
+        u16 cnt = 20;
+        lastcur += 20;
+        if (lastcur >= drawcnt[curbuf]) lastcur = 0;
+        if (lastcur+cnt > drawcnt[curbuf]) cnt=drawcnt[curbuf]-lastcur;
+        // this one doesn't care about prev
+        memcpy((void*)0x8334, asm_drawstart, asm_drawstop-asm_drawstart);
+        runblit(&drawoff[curbuf][lastcur], 0, &drawch[curbuf][lastcur], 0, cnt);
+    }
+    if (pdrawcnt > 0) {
+        // persistent tiles: drawn (repairs bullet damage), never erased
+        u16 cnt = 20;
+        lastpers += 20;
+        if (lastpers >= pdrawcnt) lastpers = 0;
+        if (lastpers+cnt > pdrawcnt) cnt=pdrawcnt-lastpers;
+        memcpy((void*)0x8334, asm_drawstart, asm_drawstop-asm_drawstart);
+        runblit(&pdrawoff[lastpers], 0, &pdrawch[lastpers], 0, cnt);
+    }
+#endif
+
     drawcnt[prev] = 0;
+    pdrawcnt = 0;
     curbuf = prev;
     sprcnt = 0;
 
@@ -534,7 +618,6 @@ static void draw_expl(Expl *e) {
     if (e->cnt >= e->siz) f = 2;
     else f = (u8)(((u16)e->cnt * 3) / e->siz);
     if (f > 2) f = 2;
-    (void)vec_scale(e->cnt);
     tile(vy_to_sy(e->y), (u8)(e->x + 128), CH_EXPL(f));
 }
 
@@ -556,7 +639,7 @@ static void shpcnt_draw(void) {
     if (!n) return;
     if (n > 8) n = 8;
     for (i = 1; i < n; ++i)
-        tile_off((23<<5) + i, CH_LIFE);
+        tile_p_off((23<<5) + i, CH_LIFE);
 }
 
 // ship explosion finished: count down ships, switch players (EXPL3)
@@ -656,6 +739,11 @@ static void ranseed(u8 type, u8 size) {
         return;
     }
 
+    // a landed seed leaves the screen right now - this is the only frame
+    // its character gets queued for erase
+    if (m->flg & 0x40)
+        tile(scr_y(m->yw), scr_x(m->xw), ' ');
+
     m->pak = type;
     m->flg = 0x20;                  // zooming up from seed
     m->bsz = size;
@@ -680,7 +768,6 @@ static void ranseed(u8 type, u8 size) {
 
 static void draw_mine(Mine *m) {
     u8 pat;
-    (void)vec_scale(m->siz);
     if (m->pak == FIRBALL) {
         pat = SPAT_FIREBALL(frame & 1);
     } else {
@@ -693,7 +780,7 @@ static void draw_mine(Mine *m) {
 
 static void draw_seed(Mine *m) {
     if (m->flg & 0x80) spr(m->yw, m->xw, SPAT_SEED);
-    else tile(scr_y(m->yw), scr_x(m->xw), CH_SEED);
+    else tile_p(scr_y(m->yw), scr_x(m->xw), CH_SEED);
 }
 
 // nudge a landed seed sideways so two seeds never share a tile
@@ -968,7 +1055,6 @@ static void mship(void) {
     wlayrx += dlayrx;
     layry = HB(wlayry);
     layrx = HB(wlayrx);
-    (void)vec_scale(P_LYRSZ);
     draw_layer_at(layry, layrx);
 }
 
@@ -1157,6 +1243,11 @@ static void cshplyr(void) {
 
 static void swpint(void) {
     snd_init();
+    // persistent tiles (seeds, lives) are never erased per-frame, so wipe
+    // the play area (all but the score row) when the level (re)starts
+    vdpmemset(gImage + 32, ' ', 768 - 32);
+    pdrawcnt = 0;
+    drawcnt[0] = drawcnt[1] = 0;
     tmr[0].cnt = tmr[1].cnt = tmr[2].cnt = tmr[3].cnt = 0;
     memset(minetbl, 0, sizeof(minetbl));
     memset(blttbl, 0, sizeof(blttbl));
@@ -1248,7 +1339,6 @@ static void minlay(const u8 *table) {
         tune_frame();
         gmine();
         if (star1 == 0) break;
-        (void)vec_scale(star1);
         draw_layer_at(layry, layrx);
         --layry;
     }
@@ -1354,6 +1444,10 @@ static void bump_types(u8 *t) {
 
 static void gameover(void) {
     snd_init();                     // don't let a lingering effect drone on
+    // clear the field: persistent seed/life tiles are not erased per-frame
+    vdpmemset(gImage + 32, ' ', 768 - 32);
+    pdrawcnt = 0;
+    drawcnt[0] = drawcnt[1] = 0;
     hiscr(score1);
     if (playrs) hiscr(score2);
     score_dirty = 1;
@@ -1411,6 +1505,12 @@ static void newgame_init(void) {
 //*********************
 
 int main(void) {
+    VDP_INT_DISABLE;
+    VDP_CLEAR_VBLANK;
+    
+    // load the fastcopy scratchpad code
+    memcpy((void*)0x8320, asm_scratch_start, asm_scratch_stop-asm_scratch_start);
+    
     set_graphics(VDP_SPR_16x16);
     charset();
     // pattern table and sprite pattern table share VDP >0800 in this mode;

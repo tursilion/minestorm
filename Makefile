@@ -19,28 +19,33 @@ LD=$(TMS9900_DIR)/tms9900-ld
 CC=$(TMS9900_DIR)/tms9900-gcc
 AR=$(TMS9900_DIR)/tms9900-ar
 ELF2EA5=$(ELF2EA5_DIR)/elf2ea5
+ELF2CART=/mnt/d/work/ti/Elf2BankedCart/elf2bankedcart
 
 LDFLAGS_EA5=\
   --section-start .text=a000 --section-start .data=2080 -M
 
 OBJECT_LIST=\
-  crt0_ea5.$(EXT) \
   minestorm.$(EXT) \
   vecsnd.$(EXT) \
-  gfx.$(EXT)
+  gfx.$(EXT) \
+  scratch.$(EXT)
 
 # Note: no-function-cse prevents gcc from preferring registers for bl calls
 # TODO: as of GCC patches 1.30, peephole2 contains a code-breaking bug so must kill peephole2 to be safe
 C_FLAGS=\
   -Os -std=c99 -DTI99 -s --save-temp -I$(LIBTI99_DIR) -fno-peephole2 -fno-builtin -fno-function-cse
 
-all: MINES
+all: MINES BANKCART
 
-MINES: $(OBJECT_LIST)
-	$(LD) $(OBJECT_LIST) $(LDFLAGS_EA5) -L$(LIBTI99_DIR)/buildti -lti99 -o mines.ea5.elf > ea5_mines.map
+MINES: crt0_ea5.$(EXT) $(OBJECT_LIST)
+	$(LD) crt0_ea5.$(EXT) $(OBJECT_LIST) $(LDFLAGS_EA5) -L$(LIBTI99_DIR)/buildti -lti99 -o mines.ea5.elf > ea5_mines.map
 	$(ELF2EA5) mines.ea5.elf MINES
 	-cp MINES* $(CLASSIC99_DSK1)
 
+BANKCART: crt0_bankcart.$(EXT) $(OBJECT_LIST)
+	$(LD) crt0_bankcart.$(EXT) $(OBJECT_LIST) $(LDFLAGS_EA5) -T linker.ld -L$(LIBTI99_DIR)/buildti -lti99 -o mines.ea5.elf > ea5_mines.map
+	$(ELF2CART) mines.ea5.elf MINES_8.bin
+	
 # standalone reproduction of the tms9900-gcc codegen bugs found during the
 # port (byte return convention mismatch, multi-byte OR testing a stale low
 # byte - see repro.c for details). Compiles repro.s for inspection; the
