@@ -6,7 +6,7 @@
  def _init_data
  
 * cartridge header here - we dont expect a normal startup entry
-* We can reserve 40 bytes for the header on every page - that must take us to the bank switch!
+* We can reserve 58 bytes for the header on every page - that must take us to the bank switch!
 * This count is enforced in the header below, the copy loop down below, and the linker file,
 * and elf2bankedcart.
     aorg >6000
@@ -19,24 +19,34 @@
     data 0x0000,0x0000      * [DSR list], [subprogram list] - [] used as data size, [] then is bss start
     data 0x0000,0x0000      * not standard header - bss length, fixed program start
 
-* program list
+* program list (displayed in reverse order, thus the link pointers being reversed)
 _prog:
-    data 0x0000             * next program
+    data 0                  * next program
     data _start             * entry point - 20 bytes to this point
     byte 10                 * length of following name
-    text 'MINE STORMxxxxx'
+    text 'MINE STORM'
+    even
+_prog2:
+    data _prog              * next program
+    data _start2            * entry point - 20 bytes to this point
+    byte 12                 * length of following name
+    text 'F18A VERSION'
     even
 
-* 36 bytes used till this point (note title length!)
-* Pad the above if necessary to get to 36 bytes so the cartridge headers work
-* 40 bytes noted above includes the CLR opcode to set the start back.
+* 50 bytes used till this point (note title length and EVENs!)
+* Pad the above if necessary to get to 50 bytes so the cartridge headers work
+* 58 bytes noted above includes the CLR opcodes to set the start back.
+
+* this entry starts the alternate F18A version by bank switching
+_start2:
+  clr @>6004          * force bank switch to the 3rd page - note we are no longer on this code!
 
 * Entry point for C runtime initilization code
 *
 * This will set initial values for data memory and otherwise create
 * the conditions needed for the C environment
 _start:
-  clr @>6000          * force bank switch to the first page - must end at exactly 46 bytes!
+  clr @>6000          * force bank switch to the first page - must end at exactly 58 bytes!
 
 * Disable interrupts
 *
@@ -148,7 +158,7 @@ cplp:
   ci r1,>8000
   jne cplp
 
-  li r1,>6028       * restart copy
+  li r1,>603a       * restart copy
   clr *r2+          * but on next page, and increment
   dec r3            * check if more
   jne cplp

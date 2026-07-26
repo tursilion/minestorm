@@ -2,7 +2,12 @@ This is a port of the Vectrex classic Mine Storm, ported largely by Claude AI by
 using libti99ALL. Some optimizations were done by hand to improve performance, and some
 of the graphics were redrawn by hand.
 
-Both a cartridge image (MINES_8.bin) and EA#5 files (MINES1-3) are provided.
+Both a cartridge image (MINES32k_8.bin) and EA#5 files (MINES1-3, or MINEF181-4) are provided.
+
+The cartridge image also includes an F18A version - this version runs entirely on the GPU,
+with the TI only providing input and sound interface. This manages a solid 50hz, just like
+the original console! (It could do 60hz, but the speedup was noticable.) The cartridge version
+of the F18A code does not require 32k (but the base version does.)
 
 Use joystick or ESDX and space. The keyboard play is not optimized for multiple keys, so
 it will be easier to play with joystick.

@@ -427,6 +427,9 @@ static void draw_scores(void) {
 
 static void vsync(void) {
     // TODO: this doesn't work on Coleco, but it should...?
+    if (check_reset()) {
+        __asm__ volatile("blwp @>0000");
+    }
     VDP_WAIT_VBLANK_CRU;
     VDP_CLEAR_VBLANK;
     ++frame;

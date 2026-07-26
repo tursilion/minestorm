@@ -14,16 +14,16 @@ OUTPUT_ARCH(tms9900)
 ENTRY(_start)
 SEARCH_DIR("/home/tursi/gcc9900/tms9900/lib");
 
-/* banked offset of 46 bytes to account for header space */
-/* We also make the 24k block smaller by 46*3 so we can store it across 3 banks */
+/* banked offset of 58 bytes to account for header space */
+/* We also make the 24k block smaller by 58*3 so we can store it across 3 banks */
 /* Although this script gives 24k, note we lose an extra */
-/* 92 bytes for the headers in page 2 and 3 (46 bytes each) */
+/* 116 bytes for the headers in page 2 and 3 (58 bytes each) */
 
 MEMORY
 {
     INIT(xr) : ORIGIN = 0x6000, LENGTH = 512
 
-    FIXED(xrw) : ORIGIN = 0xA000, LENGTH = 24K
+    FIXED(xrw) : ORIGIN = 0xA000, LENGTH = 24402
     STACK(xrw) : ORIGIN = 0x2000, LENGTH = 8K
     SCRATCH(rw) : ORIGIN = 0x8340, LENGTH = 48
     

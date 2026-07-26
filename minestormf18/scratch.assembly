@@ -1,0 +1,90 @@
+; A little scratchpad helper for the VDP access to speed things up
+
+; meant to be copied to >8320
+    def asm_scratch_start
+    def asm_scratch_stop
+    def asm_erasestart;
+    def asm_erasestop;
+    def asm_drawstart;
+    def asm_drawstop;
+
+;static u8 sprtab[132];
+;static u8 sprcnt;
+    ref sprtab
+    ref sprcnt
+
+;#define MAXDRAW 80
+;static u16 drawoff[2][MAXDRAW];
+;static u8 drawch[2][MAXDRAW];
+;static u8 drawcnt[2];
+;static u8 curbuf;
+    ref curbuf
+    ref drawcnt
+    ref drawoff
+    ref drawch
+    
+asm_scratch_start:
+; fast VDP memcpy - always writes an even number of bytes
+; VDP address must already be set! r1-src, r2-cnt
+    li r3,>8c00     ; VDP addresses for performance
+    inc r2
+    andi r2,>fffe   ; make the count even
+lp1
+    movb *r1+,*r3
+    movb *r1+,*r3
+    dect r2
+    jne lp1         ; fast(er) copy
+    b *r11          ; return
+asm_scratch_stop:
+     
+; 0x8334
+; For these two functions, we expect these inputs:
+; r1 = drawoff[cur]
+; r2 = drawoff[prev]
+; r3 = drawch[cur]
+; r4 = drawcnt[prev]
+; r5 = drawcnt[cur]
+
+asm_erasestart:    
+; first erase old characters from [prev] - gImage is 0
+    li r6,>4000         ; for VDP
+    li r7,>2000         ; space
+
+    li r8,>8c00     ; VDP addresses for performance
+    li r9,>8c02 
+
+eraselp:    
+    mov *r2+,r0
+    socb r6,r0
+    swpb r0
+    movb r0,*r9
+    swpb r0
+    movb r0,*r9         ; since it's a write, no delay needed
+    movb r7,*r8
+
+    dec r4
+    jne eraselp
+    b *r11
+asm_erasestop:
+    
+; now we write the new characters from [cur]
+asm_drawstart:
+    li r6,>4000         ; for VDP
+
+    li r8,>8c00     ; VDP addresses for performance
+    li r9,>8c02 
+
+drawlp:
+    mov *r1+,r0
+    socb r6,r0
+    swpb r0
+    movb r0,*r9
+    swpb r0
+    movb r0,*r9         ; since it's a write, no delay needed
+    movb *r3+,*r8
+
+    dec r5
+    jne drawlp
+    b *r11              ; back to caller
+asm_drawstop:
+    

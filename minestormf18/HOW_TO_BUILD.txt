@@ -1,0 +1,109 @@
+TO REBUILD THE GPU CODE:
+
+make -f Makefile.f18
+
+This will give you MINES1 and MINES2. Remove the TIFILES and EA5 headers. CharacterSet.bin already contains the needed VDP memory from 0000 to 0C00 (character set, screen, color table, sprite table, interface bytes and some padding). So... (be careful to NOT repeat the setbinsize! the minus removes leading bytes rather than enforcing a size!)
+
+Be careful about not doing a clean. I had trouble with stale builds.
+
+make clean
+make -f Makefile.f18
+./setbinsize MINES1 -134
+./setbinsize MINES2 -134
+cat CharacterSet.BIN MINES1 MINES2 >VDP_0000_BOOT_0C00.BIN
+bin2inc.exe VDP_0000_BOOT_0C00.BIN VDP_0000_BOOT_0C00.c VDP_0000_BOOT_0C00
+make
+/mnt/d/work/classic99paste/Release/classic99paste.exe -reset xx25DSK0.LOADER1\\n
+
+Now you can make loader.c with just "make". It currently emits four loader files, though I'm not sure why it thinks there are 0x74 bytes of init data. Might be a bug I introduced in elf2ea5. At any rate if this was to become proper we would need to change it to run from cartridge anyway.
+
+The game has a simple VDP interface documented in minestorm.c and implemented in loader.c. 
+
+The purpose of doing this was a ColecoVision port for F18A/Phoenix, since this way there's enough RAM.
+
+This is working well. Now I need to build a cart version. Could do one with two menu options, one for 32k and one for F18A.
+
+CART VERSION:
+
+This code assumes it is pages 3 and 4 of a 32k cart, with the first 16k being the 9900 version.
+
+I have patched up the cart version of the 9900 Minestorm to include both headers and provided at 16k. That version's header is 0x3a bytes long, however, to be able to run from this bank, we need to change the order of the two CLRs (thus the two entry points) on our pages. Currently it does:
+
+CLR @>6004 (start our program)
+CLR @>6000 (start their program)
+
+If we reverse the order, then we will end up with this execution:
+
+CLR @>6000 (start their program)
+CLR @>6004 (start our program)
+
+So, if we start their program from their page:
+
+CLR @>6000 (no change)
+... program here
+
+If we start it from our page
+
+CLR @>6000 (change to theirs)
+CLR @>6000 (no change)
+... program here
+
+If we start our program from their page:
+
+CLR @>6004 (change to ours)
+CLR @>6004 (no change)
+... program here
+
+And if we start their program from our page:
+
+CLR @>6000 (change to theirs)
+CLR @>6000 (no change)
+... program here
+
+So...
+
+make CARTVER
+
+This outputs an EA#5 that contains the program data. Note the offsets of everything were determined by building, fixing, and building again. So don't change anything. This is LOADERCART1 - strip the EA#5 headers and any trailing data. Discard any LOADERCART2. Today the trimmed file is about 0x5d0 bytes long.
+
+Make a copy of MINES16k_8.bin from the other project and extract the first 0x3a bytes exactly. The last 8 bytes should be the two CLRs: 04 E0 60 04 04 E0 60 00.
+
+Swap the boot addresses of the two CLRs - the first one should now be 6000 and the second now 6004.
+
+The size of the GPU version today is 0x3AF4 bytes. That's too big, so we're going to chop it into pieces to save some memory at the code of extra copy loops.
+
+Make two copies of the GPU code binary.
+
+The first one, truncate it at address 0x0800. This is the character set.
+
+The second one, remove up to 0x0C00, this is the program start. (The rest are tables we can load with code.)
+
+The loader program is currently at 0x610 bytes. Make a copy of it, and truncate the second copy to 0x94 bytes. This should end after the four bytes 04 E0 60 04, which is the bank switch back. Do NOT modify the first copy.
+
+Make a second copy of the part 2 GPU binary so we can split it. Truncate the first (part 2) so that it is 0x1f32 bytes long (0x2000 - 0x3a - 0x94).
+
+Take part three, and remove that many bytes from the beginning. This should leave 0xFC2 bytes.
+
+Create a dummy file of 0x1E4 to pad it out, or use setbinsize to set part three to 4534 bytes.
+
+The ROM layout will thus look like this:
+
+0000 - 16k MineStorm Bank 0 and 1, no changes
+4000 - New Header
+403A - Loader Program
+464A - Bank 2 character set (0x800 bytes for 0x0000)
+4E4A - Bank 2 GPU code (0xFC2 bytes for 0x2B32)
+6000 - New Header
+603A - Partial Loader Program (0x94 bytes of it)
+60CE - Bank 3 GPU code (0x1f32 bytes for 0x0C00)
+
+Everything should now neatly cat together:
+
+cat MINES16k_8.bin MINES16k_HDR.bin LOADERCART_P1 VDP_GPU_P1.BIN VDP_GPU_P3.BIN DUMMY.BIN MINES16k_HDR.BIN LOADERCART_P2 VDP_GPU_P2.BIN > MINES32k_8.bin
+ 
+ -or-
+ 
+cat MINES16k_8.bin MINES16k_HDR.bin LOADERCART_P1 VDP_GPU_P1.BIN VDP_GPU_P3.BIN MINES16k_HDR.BIN LOADERCART_P2 VDP_GPU_P2.BIN > MINES32k_8.bin
+
+Examine the resulting file, and make sure the headers appear every 8k. (This confirms the data aligned correctly).
+
