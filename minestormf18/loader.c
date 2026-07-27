@@ -5,6 +5,7 @@
 #include "kscan.h"
 #include "sound.h"
 #include "system.h"
+#include "string.h"
 
 #define BIN2INC_HEADER_ONLY
 #include "VDP_0000_BOOT_0C00.c"
@@ -18,8 +19,17 @@ unsigned char bufout[8];
 int main() {
     // unlock the F18A
     if (!detect_f18a()) {
-        // reboot if no F18A
-        __asm__ volatile ("blwp @>0000");
+        // fail if no F18A 
+#ifdef COLECO        
+        // - overkill to draw in this much code, but we can afford it on the Coleco side
+        set_graphics(0);
+        charset();
+        vdpmemset(gColor, 0xf0, 32);
+        vdpmemcpy(64, "F18A NOT FOUND", 14);
+        for (;;) { }
+#else
+        lib99_exit(0);
+#endif        
     }
 
     // copy the program and data over to the VDP

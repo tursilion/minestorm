@@ -2,12 +2,11 @@ This is a port of the Vectrex classic Mine Storm, ported largely by Claude AI by
 using libti99ALL. Some optimizations were done by hand to improve performance, and some
 of the graphics were redrawn by hand.
 
-Both a cartridge image (MINES32k_8.bin) and EA#5 files (MINES1-3, or MINEF181-4) are provided.
+Both a cartridge image (MINES32k_8.bin) and EA#5 files (MINES1-3) are provided.
 
 The cartridge image also includes an F18A version - this version runs entirely on the GPU,
 with the TI only providing input and sound interface. This manages a solid 50hz, just like
-the original console! (It could do 60hz, but the speedup was noticable.) The cartridge version
-of the F18A code does not require 32k (but the base version does.)
+the original console! (It could do 60hz, but the speedup was noticable.)
 
 Use joystick or ESDX and space. The keyboard play is not optimized for multiple keys, so
 it will be easier to play with joystick.
@@ -20,9 +19,9 @@ Fire button or space to fire.
 Since this is an AI conversion, I don't expect to do much more with it. It could use some
 optimization - playing in Overdrive where it manages 60fps is a hoot!
 
-I did start to look at a Coleco conversion, but it's using nearly 6k of RAM... it's not
-clear if it's worth the effort. Maybe if it were to use the SGM, but doesn't seem
-worth that. 
+COLECO NOTE: Only the F18A version is provided here. The base game uses more than 1k of
+RAM, so porting it would require SGM or other expansion. At this time I've declined to 
+add that to my toolchain. This will run on F18A, Pico9918 (probably), and Phoenix consoles.
 
 I'll just copy the Minestorm manual notes here:
 

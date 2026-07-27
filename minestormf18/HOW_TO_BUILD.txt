@@ -107,3 +107,10 @@ cat MINES16k_8.bin MINES16k_HDR.bin LOADERCART_P1 VDP_GPU_P1.BIN VDP_GPU_P3.BIN 
 
 Examine the resulting file, and make sure the headers appear every 8k. (This confirms the data aligned correctly).
 
+================
+
+The ColecoVision ROM is just a standard stock ROM, since the Coleco doesn't have enough RAM to run the original game (SGM could, or Adam, or other memory expansion, but that's okay. Phoenix and F18A are good.)
+
+However, I didn't fix the text on the F18A side, so I just hex editted out the 
+"JOYSTICK 1 OR S D E X SPACE" string and replaced it with 
+"  HTTP://HARMLESSLION.COM  "

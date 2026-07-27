@@ -1,0 +1,72 @@
+ == ROM MAP ==
+ First Cart: 0000812C
+ Last  Cart: 0000C3FF
+ 17108 bytes used, 15660 bytes free (paging ignored)
+
+Value     Size      Global                        Module
+--------  --------  ----------------------------  ----------------------------
+00008280  00003B03  _VDP_0000_BOOT_0C00           loader                      
+0000C1AB  00000183  _scrn_scroll_default          vdp_scrnscrolldefault       
+0000812C  00000154  _main                         loader                      
+0000BE89  0000009B  _set_graphics_raw             vdp_setgraphics             
+0000BFC4  00000066  _vdpinit                      vdp_ints                    
+0000C39F  00000061  _getscreenoffset              vdp_getscreenoffset         
+0000C096  0000005E  _detect_f18a                  f18a_detect                 
+0000BDB2  0000005C  _joystfast                    joystfast                   
+0000BF3C  00000055  _kscanfast                    kscanfast                   
+0000C04D  00000049  _vdpwaitvint                  vdp_waitvint                
+0000C346  0000003D  _loadpal_f18a                 f18a_loadpal                
+0000C117  00000031  _vdpmemcpy                    vdp_memcpy                  
+0000BD83  0000002F  _vdpmemread                   vdp_memread                 
+0000BE0E  0000002F  _charset                      vdp_charset                 
+0000BE3D  0000002C  _reset_f18a                   f18a_reset                  
+0000C148  0000002B  _vdpmemset                    vdp_memset                  
+0000BFA1  00000023  _my_nmi                       vdp_ints                    
+0000BE69  00000020  _F18A_INITIAL                 f18a_reset                  
+0000C173  0000001E  _vsetchar_base                vdp_vsetchar                
+0000C0FE  00000019  _startgpu_f18a                f18a_startgpu               
+0000C32E  00000018  _vdpchar                      vdp_char                    
+0000BF24  00000018  _set_graphics                 vdp_setgraphics             
+0000C38C  00000013  _conio_getvram                conio_getvram               
+0000C02A  00000013  _setUserIntHook               vdp_ints                    
+0000C191  00000011  _unlock_f18a                  f18a_unlock                 
+0000BF91  00000010  _keys                         kscanfast                   
+0000C0F4  0000000A  _GPUTEST                      f18a_detect                 
+0000C383  00000009  _lock_f18a                    f18a_lock                   
+0000C1A2  00000009  _stopgpu_f18a                 f18a_stopgpu                
+0000C03D  00000007  _clearUserIntHook             vdp_ints                    
+0000C047  00000006  _lib99_exit                   sys_exit                    
+0000C044  00000003  _check_reset                  sys_checkreset              
+
+
+ == RAM MAP ==
+ First  RAM: 00007000
+ Last   RAM: 00007039
+ 58 bytes used, 966 bytes free (1k), 8134 bytes free (8k)
+
+Value     Size      Global                        Module
+--------  --------  ----------------------------  ----------------------------
+00007000  0000000C  _bufin                        loader                      
+0000700C  00000008  _bufout                       loader                      
+0000702C  00000003  _VDP_STATUS_MIRROR            vdp_ints                    
+00007032  00000002  _scrn_scroll                  vdp_scrnscroll              
+00007036  00000002  _conio_y                      conio_getvram               
+00007018  00000002  _nTextRow                     vdp_textdefs                
+0000701A  00000002  _nTextEnd                     vdp_textdefs                
+0000701C  00000002  _nTextPos                     vdp_textdefs                
+0000701E  00000002  _nTextFlags                   vdp_textdefs                
+00007030  00000002  _vsetchar                     vdp_vsetchar                
+00007034  00000002  _conio_x                      conio_getvram               
+00007038  00000002  _conio_scrnCol                conio_getvram               
+00007022  00000002  _gImage                       vdp_setmode                 
+00007024  00000002  _gColor                       vdp_setmode                 
+00007026  00000002  _gPattern                     vdp_setmode                 
+00007028  00000002  _gSprite                      vdp_setmode                 
+0000702A  00000002  _gSpritePat                   vdp_setmode                 
+0000702F  00000001  _VDP_INT_COUNTER              vdp_ints                    
+00007017  00000001  _KSCAN_STATUS                 joystfast                   
+00007016  00000001  _KSCAN_JOYX                   joystfast                   
+00007015  00000001  _KSCAN_JOYY                   joystfast                   
+00007014  00000001  _KSCAN_KEY                    joystfast                   
+00007021  00000001  _vdpLimi                      crt0                        
+00007020  00000001  _gSaveIntCnt                  vdp_waitvint                

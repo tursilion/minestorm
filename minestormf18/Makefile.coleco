@@ -1,0 +1,32 @@
+# Warning: Coleco Port does not work at the moment - not sure why. Hangs at vblank wait and crashes if you proceed
+# The TI needs well over 1k of memory, so that's probably why
+
+CC = "C:/Program Files (x86)/SDCC/bin/sdcc.exe"
+CFLAGS = -mz80 --vc -c "-Id:/work/libti99all" --std-sdcc99 --opt-code-speed --less-pedantic --fsigned-char -DCOLECO
+AS = "C:/Program Files (x86)/SDCC/bin/sdasz80.exe"
+AFLAGS = -plosgff
+
+.PHONY: all clean
+
+# crt0 must be first!
+objs = crt0_coleco.rel loader.rel
+
+all: buildcol
+	d:/work/coleco/tursi/makemegacart/release/makemegacart.exe -map crt0_coleco.assembly crt0_coleco.ihx minestorm.rom
+
+# crt0.s contains a reference to each segment in order, so they can be linked up - put files into segments there
+# if makemegacart complains about data in RAM, see if a segment is missing there
+
+buildcol: $(objs)
+	$(CC) -mz80 --vc --no-std-crt0 $(BANKS) --code-loc 0x8100 --data-loc 0x7000 -l"d:/work/libti99all/buildcoleco/libti99_coleco.a" $(objs)
+	./parseMap.exe crt0_coleco.map
+
+clean:
+	cmd //c del *.rel *.map *.lst *.sym *.asm *.ihx *.rom
+
+loader.rel: loader.c
+	$(CC) $(CFLAGS) -o loader.rel loader.c
+
+# libti99 crt0 copied into folder
+crt0_coleco.rel: crt0_coleco.assembly
+	$(AS) $(AFLAGS) crt0_coleco.rel crt0_coleco.assembly
